@@ -22,6 +22,9 @@ as a circle gauge, top bar, progress line, hardware icon or plain text. Sister p
 - **Adjustable spacing** between sensors and between tag and gauge
 - Optional value text, custom text colour, font size, gauge size and update rate
 - Sensors that disappear (an unplugged or unmounted disk) are hidden but stay saved
+- **Opt-in journal logging:** sensors at or above a limit (default 95 %) are written to the system
+  journal immediately, then repeatedly while high, and once when back to normal
+  (`journalctl -t usagepeek`)
 - In a panel the gauge scales to the panel thickness
 
 ## Requirements
@@ -55,7 +58,8 @@ systemctl --user restart plasma-plasmashell.service
 1. Right-click the panel → **Add Widgets…** → search **Usage Peek** → drag it into the panel.
 2. Right-click the widget → **Configure Usage Peek…**
 3. Pages: **Sensors** (tick sensors, edit tags and icons), **Order** (move sensors up or down),
-   **Appearance** (display mode, colours, spacing, thresholds).
+   **Appearance** (display mode, colours, spacing, thresholds), **Logging** (opt-in journal entries
+   for high usage).
 
 Changes made on the *Sensors* page need **Apply** before they appear on the *Order* page.
 
@@ -71,6 +75,17 @@ Changes made on the *Sensors* page need **Apply** before they appear on the *Ord
 Amounts are shown in binary units (1 GB = 1024 MB). Percent and amount sensors both fill the gauge
 by how full the resource is.
 
+## Journal logging
+Opt in on the *Logging* page. While a sensor is at or above the limit (default 95 %) it logs a
+warning at once, then again every repeat interval, and a notice when it drops 2 points below the limit:
+
+```bash
+journalctl -t usagepeek                   # all entries
+journalctl -t usagepeek -p warning -f     # follow only alerts
+```
+
+It runs `logger` (util-linux) and only works while the widget is loaded.
+
 ## Development
 Test without installing (needs `plasma-sdk`):
 
@@ -81,13 +96,14 @@ plasmoidviewer -a . -l topedge     # or: -f horizontal
 ```
 metadata.json                  plugin id: org.kde.usagepeek
 contents/config/main.xml       settings schema
-contents/config/config.qml     config page list (Sensors, Order, Appearance)
+contents/config/config.qml     config page list (Sensors, Order, Appearance, Logging)
 contents/ui/main.qml           layout of all sensors, panel handling
 contents/ui/SensorItem.qml     one sensor: value, level logic, tag and chosen gauge
 contents/ui/ValueLabel.qml     value text
+contents/ui/UsageLogger.qml    journal logging of one sensor above the limit
 contents/ui/Tags.js            tags, icon guessing, byte formatting
 contents/ui/gauges/            CircleGauge, BarGauge
-contents/ui/config/            Sensors, Order, Appearance and Presets pages
+contents/ui/config/            Sensors, Order, Appearance, Presets and Logging pages
 contents/icons/glyphs/         hardware glyphs for the icon mode (single-colour masks)
 docs/logo.svg                  project logo, also the widget icon
 docs/banner.svg                README banner (banner.png is generated, git-ignored)
