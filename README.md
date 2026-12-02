@@ -4,6 +4,9 @@
 
 # Usage Peek
 
+[![CI](https://github.com/DeadlineDoggo/UsagePeek/actions/workflows/ci.yml/badge.svg)](https://github.com/DeadlineDoggo/UsagePeek/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/DeadlineDoggo/UsagePeek?color=4c8&cacheSeconds=600)](https://github.com/DeadlineDoggo/UsagePeek/releases)
+
 A KDE Plasma 6 widget that shows CPU, memory, swap and disk usage in your panel (or on the desktop)
 as a circle gauge, top bar, progress line, hardware icon or plain text. Sister project of
 [Thermal Peek](../ThermalPeek) with the same look and settings.
@@ -32,6 +35,19 @@ as a circle gauge, top bar, progress line, hardware icon or plain text. Sister p
 - KSysGuard sensors (`ksystemstats`, `libksysguard`)
 
 ## Install
+Download from [Releases](https://github.com/DeadlineDoggo/UsagePeek/releases):
+
+| System | Install |
+| --- | --- |
+| any Plasma 6 desktop | `kpackagetool6 -t Plasma/Applet -i usagepeek-*.plasmoid` (`-u` to update), or *Add Widgets → Get New Widgets → Install Widget From Local File* |
+| Debian, Ubuntu | `sudo apt install ./usagepeek_*.deb` |
+| Fedora, openSUSE | `sudo dnf install ./usagepeek-*.rpm` |
+| Arch Linux | `sudo pacman -U usagepeek-*.pkg.tar.zst` |
+
+The packages install the widget for all users together with its icon. Releases `vX.Y.0` are full
+releases, the others are nightly pre-releases.
+
+### From source
 From the project directory:
 
 ```bash
@@ -107,7 +123,21 @@ contents/ui/config/            Sensors, Order, Appearance, Presets and Logging p
 contents/icons/glyphs/         hardware glyphs for the icon mode (single-colour masks)
 docs/logo.svg                  project logo, also the widget icon
 docs/banner.svg                README banner (banner.png is generated, git-ignored)
+packaging/                     .plasmoid and .deb/.rpm/Arch packages (nfpm)
+.github/                       CI, release workflow, release notes script
 ```
+
+### Releasing
+The version is `KPlugin.Version` in `metadata.json`; the release tag must match it.
+
+```bash
+# edit metadata.json -> "Version": "1.1.0"
+git commit -am "chore: release v1.1.0"
+git push origin main                       # wait for green CI
+git tag v1.1.0 && git push origin v1.1.0   # vX.Y.0: draft release, vX.Y.Z: nightly pre-release
+```
+
+Preview the notes: `sh .github/scripts/release-notes.sh v1.1.0 "" HEAD`.
 
 ## Roadmap
 - Disk read/write rates and network throughput
