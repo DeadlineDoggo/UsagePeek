@@ -16,6 +16,7 @@ public sealed class SensorEntry
 // Mirrors contents/config/main.xml of the Plasma widget, plus Windows-only options at the end
 public sealed class Settings
 {
+    public List<Preset> Presets { get; set; } = [];
     public List<SensorEntry> Sensors { get; set; } = [];
     public string DisplayMode { get; set; } = "circle";   // circle, topbar, line, icon, text
     public bool ShowTag { get; set; } = true;
@@ -72,7 +73,13 @@ public sealed class Settings
     public double DesktopWidth { get; set; } = 360;
     public double DesktopHeight { get; set; } = 280;
 
-    public Settings Clone() => JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(this, Store.Json), Store.Json)!;
+    public Settings Clone()
+    {
+        var c = JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(this, Store.Json), Store.Json)!;
+        // preset values come back as JsonElement
+        c.Presets = [.. c.Presets.Select(Core.Presets.Clean)];
+        return c;
+    }
 
     public static class Store
     {
@@ -116,6 +123,7 @@ public sealed class Settings
             if (s.Thresholds is not { Count: 4 }) s.Thresholds = d.Thresholds;
             if (s.LevelColors is not { Count: 5 }) s.LevelColors = d.LevelColors;
             s.Sensors ??= [];
+            s.Presets = [.. (s.Presets ?? []).Where(p => p != null).Select(Core.Presets.Clean)];
             s.UpdateRate = Math.Clamp(s.UpdateRate, 1, 60);
             s.LogThreshold = Math.Clamp(s.LogThreshold, 50, 100);
             s.LogInterval = Math.Clamp(s.LogInterval, 5, 3600);

@@ -255,6 +255,47 @@
                 </ScrollViewer>
             </TabItem>
 
+            <!-- ================= Presets ================= -->
+            <TabItem Header="Presets">
+                <DockPanel Margin="4,8,16,0">
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}"
+                               Text="A preset stores the appearance settings (and optionally the sensor list), as this window shows them now. Loading one fills in this window: press Apply or OK to use it. Preset files (YAML) are the same as in the Plasma widget, so they work on Linux too; sensors that don't exist on this PC stay hidden." />
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Section}" Text="Save current settings" Margin="0,8,0,6" />
+                    <DockPanel DockPanel.Dock="Top">
+                        <Button DockPanel.Dock="Right" Content="Save" Width="90" Click="SavePreset_Click" />
+                        <CheckBox DockPanel.Dock="Right" x:Name="PresetWithSensors" Content="Include sensors" IsChecked="True" Margin="12,0" VerticalAlignment="Center" />
+                        <TextBox x:Name="PresetName" ToolTip="Preset name" />
+                    </DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,16,0,6">
+                        <Button DockPanel.Dock="Right" Content="Import YAML…" Click="ImportPreset_Click" />
+                        <TextBlock Style="{StaticResource Section}" Margin="0" Text="Your presets" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <Border DockPanel.Dock="Bottom" x:Name="PresetStatusBox" Padding="10,8" Margin="0,8,0,0" CornerRadius="4" Visibility="Collapsed">
+                        <TextBlock x:Name="PresetStatus" TextWrapping="Wrap" />
+                    </Border>
+                    <Grid>
+                        <ListBox x:Name="PresetList" HorizontalContentAlignment="Stretch">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,2">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Content="Load" Click="LoadPreset_Click" Margin="0,0,6,0" />
+                                            <Button Content="Export YAML…" Click="ExportPreset_Click" Margin="0,0,6,0" />
+                                            <Button Content="Delete" Click="DeletePreset_Click" />
+                                        </StackPanel>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Summary}" Opacity="0.7" FontSize="11" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock x:Name="NoPresets" Text="No presets yet." Opacity="0.7" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+
             <!-- ================= Windows ================= -->
             <TabItem Header="Windows">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">

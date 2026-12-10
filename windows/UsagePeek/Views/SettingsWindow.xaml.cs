@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using System.Windows;
@@ -25,6 +26,7 @@ public partial class SettingsWindow : Window
     readonly ObservableCollection<SensorRow> rows = [];
     readonly ObservableCollection<SensorRow> ordered = [];
     readonly ObservableCollection<LevelRow> levels = [];
+    readonly ObservableCollection<PresetRow> presetRows = [];
 
     public SettingsWindow(App app)
     {
@@ -51,6 +53,8 @@ public partial class SettingsWindow : Window
         BuildSensorRows();
         SensorGrid.ItemsSource = rows;
         OrderList.ItemsSource = ordered;
+        PresetList.ItemsSource = presetRows;
+        RefreshPresets();
 
         AutostartBox.IsChecked = SystemIntegration.AutostartEnabled;
         SettingsPath.Text = "Settings file: " + Settings.Store.FilePath;
@@ -60,15 +64,15 @@ public partial class SettingsWindow : Window
     void BuildSensorRows()
     {
         var current = app.Sensors.Current;
-        var saved = work.Sensors.ToDictionary(s => s.SensorId);
+        var saved = work.Sensors.DistinctBy(s => s.SensorId).ToDictionary(s => s.SensorId);
         foreach (var info in current.Values.Where(s => s.Selectable).OrderBy(s => SortKey(s.Id), StringComparer.Ordinal))
             rows.Add(Row(info.Id, info.Section, info.Name, saved.GetValueOrDefault(info.Id)));
-        foreach (var e in work.Sensors.Where(s => !current.ContainsKey(s.SensorId)))
+        foreach (var e in saved.Values.Where(s => !current.ContainsKey(s.SensorId)))
             rows.Add(Row(e.SensorId, "(not available now)", e.Name, e));
 
         // the order page starts in the saved order
         foreach (var e in work.Sensors)
-            if (rows.FirstOrDefault(r => r.Id == e.SensorId) is { } r) ordered.Add(r);
+            if (rows.FirstOrDefault(r => r.Id == e.SensorId) is { } r && !ordered.Contains(r)) ordered.Add(r);
         RefreshValues();
     }
 
@@ -122,13 +126,19 @@ public partial class SettingsWindow : Window
     void Up_Click(object sender, RoutedEventArgs e) => Move(-1);
     void Down_Click(object sender, RoutedEventArgs e) => Move(1);
 
-    bool Apply()
+    // Everything the window shows that isn't bound to `work` directly
+    void Collect()
     {
         // Enter on a text box doesn't move the focus, so push its value first
         if (Keyboard.FocusedElement is TextBox tb) tb.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
 
         work.Sensors = [.. ordered.Select(r => new SensorEntry { SensorId = r.Id, Name = r.FullName, Tag = r.Tag.Trim(), Icon = r.Icon })];
         work.LevelColors = [.. levels.Select(l => l.Color.Trim())];
+    }
+
+    bool Apply()
+    {
+        Collect();
         work.Thresholds = [.. work.Thresholds.Select(t => Math.Clamp(t, 0, 100)).Order()];
         // same ranges as the Plasma widget's config pages
         work.UpdateRate = Math.Clamp(work.UpdateRate, 1, 60);
@@ -164,6 +174,109 @@ public partial class SettingsWindow : Window
     }
 
     void Apply_Click(object sender, RoutedEventArgs e) => Apply();
+
+    // ---- presets (port of ConfigPresets.qml); kept in `work`, saved with Apply / OK ----
+
+    void RefreshPresets()
+    {
+        presetRows.Clear();
+        foreach (var p in work.Presets) presetRows.Add(new PresetRow(p));
+        NoPresets.Visibility = presetRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void Say(string text, bool error = false)
+    {
+        PresetStatus.Text = text;
+        PresetStatusBox.Background = Look.Brush(Look.Parse(error ? "#e53935" : "#4caf50", Colors.Gray), 0.2);
+        PresetStatusBox.Visibility = Visibility.Visible;
+    }
+
+    void SavePreset_Click(object sender, RoutedEventArgs e)
+    {
+        var name = PresetName.Text.Trim();
+        if (name.Length == 0) { Say("Give the preset a name first.", true); return; }
+        Collect();
+        var p = Presets.Snapshot(work, name, PresetWithSensors.IsChecked == true);
+        var i = work.Presets.FindIndex(x => x.Name == name);
+        if (i >= 0) work.Presets[i] = p; else work.Presets.Add(p);
+        RefreshPresets();
+        Say($"Preset \"{name}\" saved. Press Apply to keep it.");
+    }
+
+    void LoadPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: PresetRow row }) return;
+        Collect();   // keys the preset doesn't have keep what this window shows
+        Presets.Apply(row.Preset, work);
+        // show the new values: `work` has no change notifications, so bind it again
+        DataContext = null;
+        DataContext = work;
+        for (int i = 0; i < levels.Count; i++) levels[i].Color = work.LevelColors[i];
+        rows.Clear();
+        ordered.Clear();
+        BuildSensorRows();
+        Say($"Preset \"{row.Name}\" loaded. Press Apply to use it.");
+    }
+
+    void DeletePreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: PresetRow row }) return;
+        work.Presets.Remove(row.Preset);
+        RefreshPresets();
+    }
+
+    void ExportPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: PresetRow row }) return;
+        var safeName = string.Concat(row.Name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+        var dlg = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Export preset",
+            Filter = "YAML files (*.yaml;*.yml)|*.yaml;*.yml",
+            DefaultExt = "yaml",
+            AddExtension = true,
+            FileName = safeName.Length > 0 ? safeName : "preset",
+        };
+        if (dlg.ShowDialog(this) != true) return;
+        try
+        {
+            File.WriteAllText(dlg.FileName, Presets.ToYaml(row.Preset));
+            Say($"Exported \"{row.Name}\" to {dlg.FileName}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Say("Export failed: " + ex.Message, true);
+        }
+    }
+
+    void ImportPreset_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Import preset",
+            Filter = "YAML files (*.yaml;*.yml)|*.yaml;*.yml|All files (*.*)|*.*",
+        };
+        if (dlg.ShowDialog(this) != true) return;
+        string text;
+        try { text = File.ReadAllText(dlg.FileName); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Say("Could not read the file: " + ex.Message, true);
+            return;
+        }
+        try
+        {
+            var p = Presets.FromYaml(text);
+            work.Presets.RemoveAll(x => x.Name == p.Name);
+            work.Presets.Add(p);
+            RefreshPresets();
+            Say($"Imported preset \"{p.Name}\". Press Apply to keep it.");
+        }
+        catch (FormatException ex)
+        {
+            Say("Not a valid preset file: " + ex.Message, true);
+        }
+    }
 
     // Swatch button next to a hex text box (the button's Tag is the text box)
     void PickColor_Click(object sender, RoutedEventArgs e)
@@ -227,6 +340,23 @@ public sealed class SensorRow : Observable
     public string Icon { get => icon; set => Set(ref icon, value ?? "auto"); }
     public string Value { get => value; set => Set(ref this.value, value); }
     public string OrderLabel => $"{(tag.Length > 0 ? tag : AutoTag)}  –  {FullName}";
+}
+
+public sealed class PresetRow(Preset preset)
+{
+    public Preset Preset { get; } = preset;
+    public string Name => Preset.Name;
+
+    // "Mode: circle  ·  3 sensors", as on the Plasma Presets page
+    public string Summary
+    {
+        get
+        {
+            var mode = Preset.Settings.TryGetValue("displayMode", out var m) && Presets.Coerce('s', m) is string s && s.Length > 0 ? "Mode: " + s : "";
+            var sensors = Preset.Sensors is { } l ? $"  ·  {l.Count} sensor{(l.Count == 1 ? "" : "s")}" : "";
+            return mode + sensors;
+        }
+    }
 }
 
 public sealed class LevelRow : Observable
