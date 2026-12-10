@@ -10,12 +10,15 @@ namespace UsagePeek;
 public partial class App : Application
 {
     const string MutexName = @"Local\UsagePeek.SingleInstance";
+    const string ShowEventName = @"Local\UsagePeek.ShowSettings";
 
     Mutex? mutex;
+    EventWaitHandle? showEvent;
     UsageService? sensors;
     TrayController? tray;
     BarWindow? bar;
     DesktopWindow? desktop;
+    SettingsWindow? settingsWindow;
     readonly DispatcherTimer saveTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     bool firstRun;
 
@@ -26,15 +29,19 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        // Already running: one instance is enough
+        // Already running: ask that instance to open its settings and quit
         mutex = new Mutex(true, MutexName, out var isNew);
         if (!isNew && !Acquire(mutex, TimeSpan.Zero))
         {
+            try { EventWaitHandle.OpenExisting(ShowEventName).Set(); } catch (WaitHandleCannotBeOpenedException) { }
             mutex.Dispose();
             mutex = null;
             Shutdown();
             return;
         }
+
+        showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
+        ThreadPool.RegisterWaitForSingleObject(showEvent, (_, _) => Dispatcher.BeginInvoke(ShowSettings), null, -1, false);
 
         firstRun = !File.Exists(Settings.Store.FilePath);
         Settings = Settings.Store.Load();
@@ -61,6 +68,7 @@ public partial class App : Application
             Settings.Sensors = DefaultSelection(Sensors.Current);
             Save();
             ApplyAll();
+            ShowSettings();
             return;
         }
         Refresh();
@@ -71,6 +79,7 @@ public partial class App : Application
         tray?.Refresh(Settings, Sensors);
         bar?.Refresh(Settings, Sensors);
         desktop?.Refresh(Settings, Sensors);
+        settingsWindow?.RefreshValues();
     }
 
     // Re-read every setting: rate, windows, icons
@@ -85,6 +94,14 @@ public partial class App : Application
         else { desktop?.Close(); desktop = null; }
 
         Refresh();
+    }
+
+    // From the settings window
+    public void Apply(Settings s)
+    {
+        Settings = s;
+        Save();
+        ApplyAll();
     }
 
     // Small change from a menu or window move. apply = also redraw windows / icons.
@@ -104,6 +121,21 @@ public partial class App : Application
         catch (IOException ex) { System.Diagnostics.Debug.WriteLine("UsagePeek save failed: " + ex.Message); }
     }
 
+    public void ShowSettings()
+    {
+        if (settingsWindow == null)
+        {
+            settingsWindow = new SettingsWindow(this);
+            settingsWindow.Closed += (_, _) => settingsWindow = null;
+            settingsWindow.Show();
+        }
+        if (settingsWindow.WindowState == WindowState.Minimized) settingsWindow.WindowState = WindowState.Normal;
+        // Windows refuses to activate a window of a background app: briefly topmost brings it up anyway
+        settingsWindow.Topmost = true;
+        settingsWindow.Activate();
+        settingsWindow.Topmost = false;
+    }
+
     public void Quit()
     {
         saveTimer.Stop();
@@ -115,6 +147,7 @@ public partial class App : Application
     {
         tray?.Dispose();
         sensors?.Dispose();
+        showEvent?.Dispose();
         try { mutex?.ReleaseMutex(); } catch (ApplicationException) { }
         mutex?.Dispose();
         base.OnExit(e);

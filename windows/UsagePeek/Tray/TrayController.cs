@@ -17,6 +17,8 @@ public sealed class TrayController : IDisposable
     public TrayController(App app)
     {
         this.app = app;
+        menu.Items.Add("Settings…", null, (_, _) => app.ShowSettings()).Font = new System.Drawing.Font(menu.Font, System.Drawing.FontStyle.Bold);
+        menu.Items.Add(new ToolStripSeparator());
         barItem = new ToolStripMenuItem("Floating bar", null, (_, _) => app.Toggle(s => s.ShowBar = !s.ShowBar));
         desktopItem = new ToolStripMenuItem("Desktop widget", null, (_, _) => app.Toggle(s => s.ShowDesktop = !s.ShowDesktop));
         menu.Items.Add(barItem);
@@ -33,7 +35,12 @@ public sealed class TrayController : IDisposable
         appIcon.Icon = TrayIconRenderer.AppIcon();
     }
 
-    NotifyIcon Create(string text) => new() { Text = Trim(text), ContextMenuStrip = menu };
+    NotifyIcon Create(string text)
+    {
+        var n = new NotifyIcon { Text = Trim(text), ContextMenuStrip = menu };
+        n.MouseDoubleClick += (_, e) => { if (e.Button == MouseButtons.Left) app.ShowSettings(); };
+        return n;
+    }
 
     public void Refresh(Settings cfg, UsageService svc)
     {

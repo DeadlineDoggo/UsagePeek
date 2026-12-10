@@ -43,6 +43,8 @@ public abstract class CardWindow : Window
     ContextMenu BuildMenu()
     {
         var m = new ContextMenu();
+        m.Items.Add(Item("Settings…", () => App.ShowSettings(), bold: true));
+        m.Items.Add(new Separator());
         AddMenuItems(m);
         m.Items.Add(new Separator());
         m.Items.Add(Item("Exit", () => App.Quit()));
