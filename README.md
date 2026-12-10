@@ -11,6 +11,10 @@ A KDE Plasma 6 widget that shows CPU, memory, swap and disk usage in your panel 
 as a circle gauge, top bar, progress line, hardware icon or plain text. Sister project of
 [Thermal Peek](../ThermalPeek) with the same look and settings.
 
+**Windows 10/11** gets a port with the same gauges, tags, levels, presets and settings: tray icons,
+a floating bar and a desktop widget, with sensors from LibreHardwareMonitor and no administrator
+rights needed. See [Windows](#windows) and [`windows/README.md`](windows/README.md).
+
 ## Features
 - **5 display modes:** circle gauge, top bar, progress line, hardware icon, text only
 - **Usage sensors from KSysGuard:** total and per-core CPU usage, physical memory and swap, every
@@ -43,6 +47,7 @@ Download from [Releases](https://github.com/DeadlineDoggo/UsagePeek/releases):
 | Debian, Ubuntu | `sudo apt install ./usagepeek_*.deb` |
 | Fedora, openSUSE | `sudo dnf install ./usagepeek-*.rpm` |
 | Arch Linux | `sudo pacman -U usagepeek-*.pkg.tar.zst` |
+| Windows 10/11 | unzip `usagepeek-*-windows-x64.zip` (or `-arm64`) and run `UsagePeek.exe` |
 
 The packages install the widget for all users together with its icon. Releases `vX.Y.0` are full
 releases, the others are nightly pre-releases.
@@ -102,6 +107,25 @@ journalctl -t usagepeek -p warning -f     # follow only alerts
 
 It runs `logger` (util-linux) and only works while the widget is loaded.
 
+## Windows
+The Windows port (WPF, .NET 10) replaces the Plasma panel with **tray icons**, a **floating bar**
+and a **desktop widget** (usage graph or gauge grid). It has the same display modes, value options,
+tags, level colours and presets; preset YAML files work on both systems. The zips are
+self-contained: no .NET install and no administrator rights needed.
+
+Sensors keep the KSysGuard ids (`cpu/all/usage`, `memory/physical/used`, `disk/C/usedPercent` …).
+Where Windows can't give the same values:
+
+- **Swap** (`memory/swap/*`) is the Windows commit charge (RAM + page file), not a separate swap
+- **Application and cache memory** are not available
+- **GPU load** is measured per vendor ("GPU Core" on NVIDIA and AMD, the 3D engine on Intel);
+  integrated GPUs only have shared memory as VRAM
+- **Disks** are drive letters (C:, D: …) instead of mount points
+
+High-usage logging goes to the Windows event log (Application, source `UsagePeek`), or to
+`%APPDATA%\UsagePeek\usage.log` until the source is registered once with administrator rights.
+Details, building and limitations: [`windows/README.md`](windows/README.md).
+
 ## Development
 Test without installing (needs `plasma-sdk`):
 
@@ -123,12 +147,14 @@ contents/ui/config/            Sensors, Order, Appearance, Presets and Logging p
 contents/icons/glyphs/         hardware glyphs for the icon mode (single-colour masks)
 docs/logo.svg                  project logo, also the widget icon
 docs/banner.svg                README banner (banner.png is generated, git-ignored)
-packaging/                     .plasmoid and .deb/.rpm/Arch packages (nfpm)
+packaging/                     .plasmoid and .deb/.rpm/Arch packages (nfpm), Windows zips
+windows/                       Windows port (WPF / .NET 10), see windows/README.md
 .github/                       CI, release workflow, release notes script
 ```
 
 ### Releasing
-The version is `KPlugin.Version` in `metadata.json`; the release tag must match it.
+The version is `KPlugin.Version` in `metadata.json`; the release tag must match it. The Windows
+app reads its version from there too.
 
 ```bash
 # edit metadata.json -> "Version": "1.1.0"
