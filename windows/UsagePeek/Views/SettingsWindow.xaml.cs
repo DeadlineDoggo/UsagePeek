@@ -58,6 +58,8 @@ public partial class SettingsWindow : Window
 
         AutostartBox.IsChecked = SystemIntegration.AutostartEnabled;
         SettingsPath.Text = "Settings file: " + Settings.Store.FilePath;
+        LogFallbackHint.Text = "The UsagePeek event source is registered the first time Usage Peek runs as administrator (right-click the exe → Run as administrator, once). "
+            + "Until then entries go to " + UsageLogger.FilePath;
     }
 
     // Every usage sensor that exists now, plus saved ones that are missing at the moment
@@ -151,6 +153,10 @@ public partial class SettingsWindow : Window
         work.TagSpacing = Math.Clamp(work.TagSpacing, 0, 32);
         work.ValueSpacing = Math.Clamp(work.ValueSpacing, 0, 64);
         work.GridColumns = Math.Clamp(work.GridColumns, 0, 12);
+        work.LogThreshold = Math.Clamp(work.LogThreshold, 50, 100);
+        work.LogInterval = Math.Clamp(work.LogInterval, 5, 3600);
+        // register the event source now, while we may have the rights, not at the first high moment
+        if (work.LogEnabled && SystemIntegration.IsAdmin) UsageLogger.RegisterSource();
 
         // Window positions may have changed while this dialog was open
         var live = app.Settings;
