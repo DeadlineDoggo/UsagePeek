@@ -81,6 +81,8 @@ systemctl --user restart plasma-plasmashell.service
 3. Pages: **Sensors** (tick sensors, edit tags and icons), **Order** (move sensors up or down),
    **Appearance** (display mode, colours, spacing, thresholds), **Logging** (opt-in journal entries
    for high usage).
+4. Right-click the widget → **Quit** (red, *Ukončiť* in Slovak) removes it from the panel. Plasma
+   offers **Undo** in the notification that follows.
 
 Changes made on the *Sensors* page need **Apply** before they appear on the *Order* page.
 
